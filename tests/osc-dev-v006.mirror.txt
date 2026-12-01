@@ -1,27 +1,29 @@
 /// The board's sense chain, as CALIB publishes it.
-pub const DEV_V006_SENSE: ::osc_servo_core::CalibSense = ::osc_servo_core::CalibSense {
+pub const DEV_V006_SENSE: ::osc_servo_abi::table::seed::CalibSense = ::osc_servo_abi::table::seed::CalibSense {
     shunt_r_mohm: 60, // board.toml:32 calibration.shunt_r_mohm
-    gain_milli: 14884, // board.toml:17 wiring.current_sense.gain_milli
-    vmotor_div_top: 6400, // board.toml:72 calibration.vmotor_divider.top_ohm
-    vmotor_div_bot: 1600, // board.toml:72 calibration.vmotor_divider.bot_ohm
+    shunt_gain_milli: 14884, // board.toml:17 wiring.current_sense.gain_milli
+    vmotor_div_top_ohm: 6400, // board.toml:72 calibration.vmotor_divider.top_ohm
+    vmotor_div_bot_ohm: 1600, // board.toml:72 calibration.vmotor_divider.bot_ohm
     vdd_mv: 3300, // board.toml:44 calibration.vdd_mv
-    tick_hz: ::osc_servo_core::kernel::TICK_HZ as u16,
+    tick_hz: ::osc_servo_abi::TICK_HZ as u16,
     i_window_min_ticks: 64, // board.toml:58 calibration.i_window_min_ticks
     v_window_min_ticks: 93, // board.toml:59 calibration.v_window_min_ticks
 };
 
 /// The rest of the board's CALIB facts.
-pub const DEV_V006_SENSE_EXT: ::osc_servo_core::CalibSenseExt = ::osc_servo_core::CalibSenseExt {
+pub const DEV_V006_SENSE_EXT: ::osc_servo_abi::table::seed::CalibSenseExt = ::osc_servo_abi::table::seed::CalibSenseExt {
     vbus_div_top_ohm: 6400, // board.toml:74 calibration.vbus_divider.top_ohm
     vbus_div_bot_ohm: 1600, // board.toml:74 calibration.vbus_divider.bot_ohm
     ntc_pullup_ohm: 10000, // board.toml:78 calibration.ntc.pullup_ohm
     ntc_r25_ohm: 10000, // board.toml:78 calibration.ntc.r25_ohm
     ntc_beta: 3950, // board.toml:78 calibration.ntc.beta
-    vmotor_bias_nom_counts: ::osc_servo_core::regions::config::vmotor_counts(
+    vmotor_bias_nom_counts: ::osc_servo_abi::units::vmotor_counts(
         3300, // board.toml:44 calibration.vdd_mv
-        430, // board.toml:76 calibration.vmotor_bias.top_ohm
-        100, // board.toml:76 calibration.vmotor_bias.bot_ohm
-        3300, // board.toml:44 calibration.vdd_mv
+        &::osc_servo_abi::units::DividerTap {
+            top_ohm: 430, // board.toml:76 calibration.vmotor_bias.top_ohm
+            bot_ohm: 100, // board.toml:76 calibration.vmotor_bias.bot_ohm
+            vdd_mv: 3300, // board.toml:44 calibration.vdd_mv
+        },
     ),
     rail_drop_mv: 250, // board.toml:34 calibration.rail_drop_mv
     vmotor_bias_top_ohm: 430, // board.toml:76 calibration.vmotor_bias.top_ohm
@@ -29,7 +31,7 @@ pub const DEV_V006_SENSE_EXT: ::osc_servo_core::CalibSenseExt = ::osc_servo_core
 };
 
 /// The board's protection defaults.
-pub const DEV_V006_PROTECTION: ::osc_servo_core::ProtectionDefaults = ::osc_servo_core::ProtectionDefaults { // board.toml:125 protection
+pub const DEV_V006_PROTECTION: ::osc_servo_core::board::ProtectionDefaults = ::osc_servo_core::board::ProtectionDefaults { // board.toml:125 protection
     yield_current_ma: 250, // board.toml:131 protection.yield_current_ma
     stall_release_ma: 90, // board.toml:133 protection.stall_release_ma
     oc_trip_ma: 2200, // board.toml:138 protection.oc_trip_ma
@@ -56,10 +58,10 @@ pub const DEV_V006_I_SETTLE_GAIN: ::osc_servo_core::estimator::window::SettleGai
 };
 
 /// Where the board's NTC sits, CALIB `ntc_site`.
-pub const DEV_V006_NTC_SITE: ::osc_servo_core::NtcSite = ::osc_servo_core::NtcSite::Air; // board.toml:78 calibration.ntc.site
+pub const DEV_V006_NTC_SITE: ::osc_servo_abi::table::NtcSite = ::osc_servo_abi::table::NtcSite::Air; // board.toml:78 calibration.ntc.site
 
 /// The board's stage 1 characterization.
-pub const DEV_V006_CHARACTERIZATION: ::osc_servo_core::Characterization = ::osc_servo_core::Characterization { // board.toml:98 characterization
+pub const DEV_V006_CHARACTERIZATION: ::osc_servo_core::board::Characterization = ::osc_servo_core::board::Characterization { // board.toml:98 characterization
     window_scale_q15: 32975, // board.toml:101 characterization.window_scale_q15
     terminal_offset_q4: 38, // board.toml:104 characterization.terminal_offset_q4
     brake_loop_mohm: 301, // board.toml:106 characterization.brake_loop_mohm
@@ -71,7 +73,7 @@ pub const DEV_V006_CHARACTERIZATION: ::osc_servo_core::Characterization = ::osc_
 };
 
 /// The board facts CALIB publishes past the sense chain.
-pub const DEV_V006_BOARD: ::osc_servo_core::CalibBoard = ::osc_servo_core::CalibBoard::from_board(
+pub const DEV_V006_BOARD: ::osc_servo_abi::table::seed::CalibBoard = ::osc_servo_core::board::calib_board(
     27, // board.toml:65 calibration.bridge_min_ticks
     &DEV_V006_I_SETTLE_GAIN,
     &DEV_V006_PROTECTION,
@@ -79,30 +81,36 @@ pub const DEV_V006_BOARD: ::osc_servo_core::CalibBoard = ::osc_servo_core::Calib
 );
 
 /// The boot seed's comms and travel.
-pub const DEV_V006_DEFAULTS: ::osc_servo_core::ConfigDefaults = ::osc_servo_core::ConfigDefaults { // board.toml:118 defaults
+pub const DEV_V006_DEFAULTS: ::osc_servo_abi::table::seed::ConfigDefaults = ::osc_servo_abi::table::seed::ConfigDefaults { // board.toml:118 defaults
     pos_min_phys_counts: 0, // board.toml:119 defaults.pos_min_phys_counts
     pos_max_phys_counts: 4095, // board.toml:120 defaults.pos_max_phys_counts
     id: 1, // board.toml:121 defaults.id
-    baud: ::osc_servo_core::BaudRate::B1000000, // board.toml:122 defaults.baud
-    response_deadline_us: ::osc_servo_core::regions::config::DEFAULT_RESPONSE_DEADLINE_US,
+    baud: ::osc_servo_abi::baud::BaudRate::B1000000, // board.toml:122 defaults.baud
+    response_deadline_us: ::osc_servo_abi::table::config::DEFAULT_RESPONSE_DEADLINE_US,
 };
 
 // The image's value rules on the same board (`BoardConfig::assert_valid`).
 const _: () = DEV_V006_PROTECTION.assert_valid(
-    DEV_V006_SENSE.shunt_r_mohm,
-    DEV_V006_SENSE.gain_milli,
-    DEV_V006_SENSE.vdd_mv,
-    DEV_V006_SENSE.vmotor_div_top as u32,
-    DEV_V006_SENSE.vmotor_div_bot as u32,
+    &::osc_servo_abi::units::ShuntChain {
+        shunt_r_mohm: DEV_V006_SENSE.shunt_r_mohm,
+        gain_milli: DEV_V006_SENSE.shunt_gain_milli,
+        vdd_mv: DEV_V006_SENSE.vdd_mv,
+    },
+    &::osc_servo_abi::units::DividerTap {
+        top_ohm: DEV_V006_SENSE.vmotor_div_top_ohm as u32,
+        bot_ohm: DEV_V006_SENSE.vmotor_div_bot_ohm as u32,
+        vdd_mv: DEV_V006_SENSE.vdd_mv,
+    },
 );
-const _: () = ::osc_servo_core::regions::config::assert_rail_floor(
+const _: () = ::osc_servo_core::board::assert_rail_floor(
     DEV_V006_RAIL_FLOOR_MV,
-    DEV_V006_SENSE_EXT.vbus_div_top_ohm as u32,
-    DEV_V006_SENSE_EXT.vbus_div_bot_ohm as u32,
-    DEV_V006_SENSE.vdd_mv,
+    &::osc_servo_abi::units::DividerTap {
+        top_ohm: DEV_V006_SENSE_EXT.vbus_div_top_ohm as u32,
+        bot_ohm: DEV_V006_SENSE_EXT.vbus_div_bot_ohm as u32,
+        vdd_mv: DEV_V006_SENSE.vdd_mv,
+    },
 );
-const _: () = ::osc_servo_core::CalibBoard::assert_valid(
+const _: () = ::osc_servo_core::board::assert_calib_board(
     &DEV_V006_I_SETTLE_GAIN,
-    &DEV_V006_PROTECTION,
     &DEV_V006_CHARACTERIZATION,
 );

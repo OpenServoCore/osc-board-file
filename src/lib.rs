@@ -10,7 +10,7 @@
 //! snippet prints, so its errors name the key and its line.
 //!
 //! The literal is one expression with no arithmetic: every conversion stays
-//! in the core's const fns. The same file feeds the sim's mirror of the
+//! in the abi's and the core's const fns. The same file feeds the sim's mirror of the
 //! board ([`emit_sim_mirror`]), so the sim and the image seed one board.
 
 use std::fmt;
@@ -21,8 +21,14 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 const PRELUDE: &str = "::osc_servo_ch32::prelude";
-const CORE: &str = "::osc_servo_core";
-const CORE_CONFIG: &str = "::osc_servo_core::regions::config";
+const ABI: &str = "::osc_servo_abi";
+const BAUD: &str = "::osc_servo_abi::baud";
+const SEED: &str = "::osc_servo_abi::table::seed";
+const CORE_BOARD: &str = "::osc_servo_core::board";
+const WINDOW: &str = "::osc_servo_core::estimator::window";
+const TABLE: &str = "::osc_servo_abi::table";
+const TABLE_CONFIG: &str = "::osc_servo_abi::table::config";
+const UNITS: &str = "::osc_servo_abi::units";
 
 /// What the build script writes to OUT_DIR.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,7 +76,7 @@ pub fn generate(text: &str, file: &str) -> Result<Generated, Error> {
     let doc = Doc {
         text,
         file,
-        types: PRELUDE,
+        types: |_| PRELUDE,
         consts: PRELUDE,
     };
     let root = doc.parse()?;
@@ -121,9 +127,9 @@ pub fn generate(text: &str, file: &str) -> Result<Generated, Error> {
 /// Reads `path` and writes the sim's mirror of the board: items named
 /// `<prefix>_SENSE`, `_SENSE_EXT`, `_PROTECTION`, `_BEMF_MIN_TICKS`,
 /// `_RAIL_FLOOR_MV`, `_I_SETTLE_GAIN`, `_NTC_SITE`, `_CHARACTERIZATION`,
-/// `_BOARD` and `_DEFAULTS` over the core's host types, and the image's
-/// value rules on them as const asserts, so the sim never seeds a board the
-/// image refuses.
+/// `_BOARD` and `_DEFAULTS` over the abi's seed words and the core's board
+/// types, and the image's value rules on them as const asserts, so the sim
+/// never seeds a board the image refuses.
 pub fn emit_sim_mirror(path: &Path, prefix: &str) -> Result<String, Error> {
     let (file, text) = read(path)?;
     sim_mirror(&text, &file, prefix)
@@ -132,14 +138,14 @@ pub fn emit_sim_mirror(path: &Path, prefix: &str) -> Result<String, Error> {
 /// [`emit_sim_mirror`] over text already read. The file passes the image's
 /// form checks first, so the sim never takes a file the image refuses.
 /// The mapping onto CALIB's fields is stated here once; the bias count is
-/// the core's own const fn, so the mirror holds no arithmetic either.
+/// the abi's own const fn, so the mirror holds no arithmetic either.
 pub fn sim_mirror(text: &str, file: &str, prefix: &str) -> Result<String, Error> {
     generate(text, file)?;
     let doc = Doc {
         text,
         file,
-        types: CORE,
-        consts: CORE_CONFIG,
+        types: mirror_module,
+        consts: TABLE_CONFIG,
     };
     let root = doc.parse()?;
     let m = Mirror {
@@ -151,22 +157,26 @@ pub fn sim_mirror(text: &str, file: &str, prefix: &str) -> Result<String, Error>
     out.push_str("/// The board's sense chain, as CALIB publishes it.\n");
     let _ = writeln!(
         out,
-        "pub const {prefix}_SENSE: {CORE}::CalibSense = {CORE}::CalibSense {{"
+        "pub const {prefix}_SENSE: {SEED}::CalibSense = {SEED}::CalibSense {{"
     );
     m.leaf(&mut out, "shunt_r_mohm", "calibration.shunt_r_mohm")?;
-    m.leaf(&mut out, "gain_milli", "wiring.current_sense.gain_milli")?;
     m.leaf(
         &mut out,
-        "vmotor_div_top",
+        "shunt_gain_milli",
+        "wiring.current_sense.gain_milli",
+    )?;
+    m.leaf(
+        &mut out,
+        "vmotor_div_top_ohm",
         "calibration.vmotor_divider.top_ohm",
     )?;
     m.leaf(
         &mut out,
-        "vmotor_div_bot",
+        "vmotor_div_bot_ohm",
         "calibration.vmotor_divider.bot_ohm",
     )?;
     m.leaf(&mut out, "vdd_mv", "calibration.vdd_mv")?;
-    let _ = writeln!(out, "    tick_hz: {CORE}::kernel::TICK_HZ as u16,");
+    let _ = writeln!(out, "    tick_hz: {ABI}::TICK_HZ as u16,");
     m.leaf(
         &mut out,
         "i_window_min_ticks",
@@ -182,7 +192,7 @@ pub fn sim_mirror(text: &str, file: &str, prefix: &str) -> Result<String, Error>
     out.push_str("/// The rest of the board's CALIB facts.\n");
     let _ = writeln!(
         out,
-        "pub const {prefix}_SENSE_EXT: {CORE}::CalibSenseExt = {CORE}::CalibSenseExt {{"
+        "pub const {prefix}_SENSE_EXT: {SEED}::CalibSenseExt = {SEED}::CalibSenseExt {{"
     );
     m.leaf(
         &mut out,
@@ -197,20 +207,19 @@ pub fn sim_mirror(text: &str, file: &str, prefix: &str) -> Result<String, Error>
     m.leaf(&mut out, "ntc_pullup_ohm", "calibration.ntc.pullup_ohm")?;
     m.leaf(&mut out, "ntc_r25_ohm", "calibration.ntc.r25_ohm")?;
     m.leaf(&mut out, "ntc_beta", "calibration.ntc.beta")?;
-    let _ = writeln!(
-        out,
-        "    vmotor_bias_nom_counts: {CORE_CONFIG}::vmotor_counts("
-    );
-    for key in [
-        "calibration.vdd_mv",
-        "calibration.vmotor_bias.top_ohm",
-        "calibration.vmotor_bias.bot_ohm",
-        "calibration.vdd_mv",
+    let _ = writeln!(out, "    vmotor_bias_nom_counts: {UNITS}::vmotor_counts(");
+    let (v, tag) = m.value("calibration.vdd_mv")?;
+    let _ = writeln!(out, "        {v}, {tag}");
+    let _ = writeln!(out, "        &{UNITS}::DividerTap {{");
+    for (field, key) in [
+        ("top_ohm", "calibration.vmotor_bias.top_ohm"),
+        ("bot_ohm", "calibration.vmotor_bias.bot_ohm"),
+        ("vdd_mv", "calibration.vdd_mv"),
     ] {
         let (v, tag) = m.value(key)?;
-        let _ = writeln!(out, "        {v}, {tag}");
+        let _ = writeln!(out, "            {field}: {v}, {tag}");
     }
-    out.push_str("    ),\n");
+    out.push_str("        },\n    ),\n");
     m.leaf(&mut out, "rail_drop_mv", "calibration.rail_drop_mv")?;
     m.leaf(
         &mut out,
@@ -228,7 +237,7 @@ pub fn sim_mirror(text: &str, file: &str, prefix: &str) -> Result<String, Error>
     m.table_item(
         &mut out,
         &format!("{prefix}_PROTECTION"),
-        &format!("{CORE}::ProtectionDefaults"),
+        &format!("{CORE_BOARD}::ProtectionDefaults"),
         "protection",
     )?;
 
@@ -253,7 +262,7 @@ pub fn sim_mirror(text: &str, file: &str, prefix: &str) -> Result<String, Error>
     m.table_item(
         &mut out,
         &format!("{prefix}_I_SETTLE_GAIN"),
-        &format!("{CORE}::estimator::window::SettleGain"),
+        &format!("{WINDOW}::SettleGain"),
         "calibration.i_settle_gain",
     )?;
 
@@ -261,21 +270,21 @@ pub fn sim_mirror(text: &str, file: &str, prefix: &str) -> Result<String, Error>
     let (v, tag) = m.variant("calibration.ntc.site", "NtcSite")?;
     let _ = writeln!(
         out,
-        "pub const {prefix}_NTC_SITE: {CORE}::NtcSite = {v}; {tag}\n"
+        "pub const {prefix}_NTC_SITE: {TABLE}::NtcSite = {v}; {tag}\n"
     );
 
     out.push_str("/// The board's stage 1 characterization.\n");
     m.table_item(
         &mut out,
         &format!("{prefix}_CHARACTERIZATION"),
-        &format!("{CORE}::Characterization"),
+        &format!("{CORE_BOARD}::Characterization"),
         "characterization",
     )?;
 
     out.push_str("/// The board facts CALIB publishes past the sense chain.\n");
     let _ = writeln!(
         out,
-        "pub const {prefix}_BOARD: {CORE}::CalibBoard = {CORE}::CalibBoard::from_board("
+        "pub const {prefix}_BOARD: {SEED}::CalibBoard = {CORE_BOARD}::calib_board("
     );
     let (v, tag) = m.value("calibration.bridge_min_ticks")?;
     let _ = writeln!(
@@ -291,7 +300,7 @@ pub fn sim_mirror(text: &str, file: &str, prefix: &str) -> Result<String, Error>
     m.table_item(
         &mut out,
         &format!("{prefix}_DEFAULTS"),
-        &format!("{CORE}::ConfigDefaults"),
+        &format!("{SEED}::ConfigDefaults"),
         "defaults",
     )?;
 
@@ -299,21 +308,27 @@ pub fn sim_mirror(text: &str, file: &str, prefix: &str) -> Result<String, Error>
         out,
         "// The image's value rules on the same board (`BoardConfig::assert_valid`).\n\
          const _: () = {prefix}_PROTECTION.assert_valid(\n    \
-         {prefix}_SENSE.shunt_r_mohm,\n    \
-         {prefix}_SENSE.gain_milli,\n    \
-         {prefix}_SENSE.vdd_mv,\n    \
-         {prefix}_SENSE.vmotor_div_top as u32,\n    \
-         {prefix}_SENSE.vmotor_div_bot as u32,\n\
+         &{UNITS}::ShuntChain {{\n        \
+         shunt_r_mohm: {prefix}_SENSE.shunt_r_mohm,\n        \
+         gain_milli: {prefix}_SENSE.shunt_gain_milli,\n        \
+         vdd_mv: {prefix}_SENSE.vdd_mv,\n    \
+         }},\n    \
+         &{UNITS}::DividerTap {{\n        \
+         top_ohm: {prefix}_SENSE.vmotor_div_top_ohm as u32,\n        \
+         bot_ohm: {prefix}_SENSE.vmotor_div_bot_ohm as u32,\n        \
+         vdd_mv: {prefix}_SENSE.vdd_mv,\n    \
+         }},\n\
          );\n\
-         const _: () = {CORE_CONFIG}::assert_rail_floor(\n    \
+         const _: () = {CORE_BOARD}::assert_rail_floor(\n    \
          {prefix}_RAIL_FLOOR_MV,\n    \
-         {prefix}_SENSE_EXT.vbus_div_top_ohm as u32,\n    \
-         {prefix}_SENSE_EXT.vbus_div_bot_ohm as u32,\n    \
-         {prefix}_SENSE.vdd_mv,\n\
+         &{UNITS}::DividerTap {{\n        \
+         top_ohm: {prefix}_SENSE_EXT.vbus_div_top_ohm as u32,\n        \
+         bot_ohm: {prefix}_SENSE_EXT.vbus_div_bot_ohm as u32,\n        \
+         vdd_mv: {prefix}_SENSE.vdd_mv,\n    \
+         }},\n\
          );\n\
-         const _: () = {CORE}::CalibBoard::assert_valid(\n    \
+         const _: () = {CORE_BOARD}::assert_calib_board(\n    \
          &{prefix}_I_SETTLE_GAIN,\n    \
-         &{prefix}_PROTECTION,\n    \
          &{prefix}_CHARACTERIZATION,\n\
          );"
     );
@@ -368,7 +383,7 @@ impl<'a, 'i> Mirror<'_, 'a, 'i> {
         Ok((text, self.doc.tag(at, key)))
     }
 
-    /// A variant of the core's `ty` and its line comment.
+    /// A variant of the table's `ty` and its line comment.
     fn variant(&self, key: &str, ty: &str) -> Result<(String, String), Error> {
         let (at, v) = self.get(key)?;
         let DeValue::String(s) = v.get_ref() else {
@@ -379,7 +394,7 @@ impl<'a, 'i> Mirror<'_, 'a, 'i> {
             ));
         };
         let name = self.doc.variant(v.span().start, key, s)?;
-        Ok((format!("{CORE}::{ty}::{name}"), self.doc.tag(at, key)))
+        Ok((format!("{TABLE}::{ty}::{name}"), self.doc.tag(at, key)))
     }
 
     fn leaf(&self, out: &mut String, field: &str, key: &str) -> Result<(), Error> {
@@ -406,6 +421,17 @@ impl<'a, 'i> Mirror<'_, 'a, 'i> {
         self.doc.emit_struct(out, key, &fields, 0)?;
         out.push_str("};\n\n");
         Ok(())
+    }
+}
+
+/// The module that holds a type of the shape map, for the sim's mirror.
+fn mirror_module(ty: &str) -> &'static str {
+    match ty {
+        "BaudRate" => BAUD,
+        "NtcSite" => TABLE,
+        "ConfigDefaults" => SEED,
+        "SettleGain" => WINDOW,
+        _ => CORE_BOARD,
     }
 }
 
@@ -525,8 +551,8 @@ fn file_name(path: &Path) -> String {
 struct Doc<'t> {
     text: &'t str,
     file: &'t str,
-    /// The module the shape map's type names resolve in.
-    types: &'t str,
+    /// The module each of the shape map's type names resolves in.
+    types: fn(&str) -> &'static str,
     /// The module the generator-owned constants resolve in.
     consts: &'t str,
 }
@@ -614,7 +640,7 @@ impl<'t> Doc<'t> {
         let at = f.value.span().start;
         match (f.value.get_ref(), shape(&f.path)) {
             (DeValue::Table(t), Some(Shape::Struct(ty))) => {
-                let _ = writeln!(out, "{pad}{name}: {}::{ty} {{ {tag}", self.types);
+                let _ = writeln!(out, "{pad}{name}: {}::{ty} {{ {tag}", (self.types)(ty));
                 let children = self.children(t, &f.key, &f.path);
                 self.emit_struct(out, &f.path, &children, depth + 1)?;
                 let _ = writeln!(out, "{pad}}},");
@@ -650,7 +676,7 @@ impl<'t> Doc<'t> {
             }
             (DeValue::String(s), Some(Shape::Enum(ty))) => {
                 let v = self.variant(at, &f.key, s)?;
-                let _ = writeln!(out, "{pad}{name}: {}::{ty}::{v}, {tag}", self.types);
+                let _ = writeln!(out, "{pad}{name}: {}::{ty}::{v}, {tag}", (self.types)(ty));
             }
             (DeValue::String(_), _) => {
                 return Err(self.err(
@@ -670,7 +696,7 @@ impl<'t> Doc<'t> {
                         ));
                     };
                     let v = self.variant(e.span().start, &f.key, s)?;
-                    items.push(format!("{}::{ty}::{v}", self.types));
+                    items.push(format!("{}::{ty}::{v}", (self.types)(ty)));
                 }
                 let _ = writeln!(out, "{pad}{name}: ({}), {tag}", items.join(", "));
             }
