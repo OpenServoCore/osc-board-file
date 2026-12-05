@@ -2,10 +2,7 @@ use std::path::Path;
 
 use osc_board_file::{emit_board_config, generate};
 
-const DEV: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../boards/osc-dev-v006/board.toml"
-);
+const DEV: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/osc-dev-v006/board.toml");
 
 /// The dev board's literal, as rustc reads it in the app build: a change
 /// here is a change to what every osc-dev-v006 image is built from.
