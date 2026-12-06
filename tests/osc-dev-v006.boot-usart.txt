@@ -1,0 +1,7 @@
+UsartConfig {
+    baud: BaudRate::B500000, // 2A.toml:28 boot.baud
+    pclk: 48000000, // 2A.toml:12 chip.hclk_hz
+    mapping: UsartMapping::Usart1Remap3, // 2A.toml:17 bus.remap
+    wire: HalfDuplex { drive: OpenDrain }, // 2A.toml:23 bus.drive
+    tx_en: NoTxEn, // 2A.toml:24 bus.tx_en
+}

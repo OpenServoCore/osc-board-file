@@ -1,0 +1,103 @@
+# Pins from docs/board-reference.md and the netlist: IN1 (U201 pin 13
+# DRV_IN1) on PC6 T1C3, IN2 (pin 12 DRV_IN2) on PC5 T1C2; OUT1 -> MOT_A ->
+# VSNA on PA2 (A0), OUT2 -> MOT_B -> VSNB on PA1 (A1). Values from
+# hardware/CHANGELOG.md. BENCH marks a value to measure on a built 3A board
+# before release; it starts at the 2A number or the nominal.
+
+[board]
+name = "osc-dev-v006"
+revision = "3A"
+# The tinyboot compatibility key: the app and the bootloader both take it
+# from here.
+compat = "osc-dev-v006/3A"
+hw_rev = 0x3A
+
+[chip]
+part = "CH32V006F8U7"
+hclk_hz = 48_000_000
+
+[bus]
+usart = "USART1"
+remap = 3              # TX PC0 (DATA). HDSEL: RX is internal.
+break_tim2_remap = 4   # TIM2 CH1 on PC0, the break wake's TI1.
+drive = "OpenDrain"
+tx_en = "None"
+
+[boot]
+baud = "B500000"
+# The WCH-LinkE serial bridge drops bytes from 3M bursts over 256 B.
+payload_bytes = 240
+addressing = "ChipUid"
+
+[motor]
+# Remap 8, not 7: 7 also puts CH1N on PC0, the bus pin, and clamps the bus.
+tim1_remap = 8
+in1 = "CH3"   # PC6
+in2 = "CH2"   # PC5
+
+[led]
+pin = "PC7"
+active = "Low"
+
+[wiring.drv_en]
+pin = "PC3"
+active = "High"
+
+[wiring.current_sense]
+gain_milli = 12_000      # Rf 12K / Rg 1K; 722 mV/A on 60 mOhm reads 12.03. BENCH
+[wiring.current_sense.opa]
+pos = "PD7"   # needs RST_MODE=11 and JP201 closed
+neg = "PD0"
+out = "PD4"
+
+[wiring.sensors]
+pos = "A5"
+vmotor = ["A0", "A1"]   # OUT1 tap, OUT2 tap
+vbus = "A2"
+ntc = "A6"
+
+[calibration]
+shunt_r_mohm = 60
+rail_drop_mv = 250          # SS54 D102 / D103, as 2A
+rail_floor_mv = 3500        # BENCH: the rail walk was on 2A
+vdd_mv = 3300               # BENCH: DMM at the chip pin
+i_window_min_ticks = 64     # BENCH: new gain network, DRV8837 edges
+v_window_min_ticks = 93     # BENCH
+bemf_window_min_ticks = 93  # BENCH
+bridge_min_ticks = 27       # BENCH: DRV8837
+bias_brake_min_ticks = 960  # BENCH
+vmotor_divider = { top_ohm = 6_800, bot_ohm = 1_500 }
+vbus_divider = { top_ohm = 6_800, bot_ohm = 1_500 }
+vmotor_bias = { top_ohm = 470, bot_ohm = 100 }
+ntc = { pullup_ohm = 10_000, r25_ohm = 10_000, beta = 3950, site = "Air" }  # R413 / TH401
+
+[calibration.i_settle_gain]   # BENCH: the 2A table; the 12K/1K network settles differently
+start_ticks = 40
+q15 = [37138, 35303, 34342, 33918, 33643, 33470, 33374, 33259, 33213, 33156, 33103,
+       33052, 33020, 32982, 32938, 32900, 32868, 32841, 32824, 32806, 32785]
+
+[characterization]   # no stage 1 on 3A yet: every word 0
+window_scale_q15 = 0
+terminal_offset_q4 = 0
+brake_loop_mohm = 0
+crest_sample_ticks = 0
+shunt_on_lag_q4 = 0
+tap_on_lag_q4 = 0
+off_lag_q4 = 0
+shunt_settle_q4 = 0
+
+[defaults]
+pos_min_phys_counts = 0
+pos_max_phys_counts = 4095
+id = 1
+baud = "B1000000"
+
+[protection]
+yield_current_ma = 250
+stall_release_ma = 90
+oc_trip_ma = 2200   # BENCH: DRV8837 OCP can trip from 1.9 A (docs/sense-chain.md)
+oc_trip_us = 400
+thermal_tau_s = 4
+cutoff_cc = 9000
+rail_source_mohm = 800
+drive_polarity = true   # BENCH with the motor on J301

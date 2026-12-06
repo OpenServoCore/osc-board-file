@@ -1,13 +1,22 @@
-//! A servo board's `board.toml`, written as the `BoardConfig` literal its
-//! app passes to `run!` (driver-pattern sec 2.6).
+//! A servo board's board config, `boards/<board>/<revision>.toml`, written
+//! as the Rust source its images build from (driver-pattern sec 2.5, 2.6):
+//! the `BoardConfig` literal the app passes to `run!` ([`emit_board_config`]),
+//! the pin constants of osc-servo-ch32 ([`emit_pins`]), the bootloader's bus
+//! setup ([`emit_boot_config`]) and the chip the build targets
+//! ([`read_chip`]).
 //!
-//! The Rust types are the schema. This crate checks the file's form only
-//! (integers, strings that name a variant, arrays where the config holds a
-//! pair or a table) and leaves every other check to rustc on the literal:
-//! an unknown or missing field, a value over its type's range, a pin that
-//! does not exist. Every value rule is a const fn on its type, run in
+//! The Rust types are the schema of the literal's tables. This crate checks
+//! their form only (integers, strings that name a variant, arrays where the
+//! config holds a pair or a table) and leaves every other check to rustc on
+//! the literal: an unknown or missing field, a value over its type's range, a
+//! pin that does not exist. Every value rule is a const fn on its type, run in
 //! `run!`. Each emitted line ends in `// <file>:<line> <key>`, which rustc's
 //! snippet prints, so its errors name the key and its line.
+//!
+//! `[board] name` and `revision`, `[chip]`, `[bus]`, `[boot]`, `[motor]` and
+//! the optional `[led]` are no literal field, so this crate checks them whole.
+//! It turns their remaps into pins through ch32-metapac's per-remap rows and
+//! checks that no pin has two uses (`spec::check_pins`).
 //!
 //! The literal is one expression with no arithmetic: every conversion stays
 //! in the abi's and the core's const fns. The same file feeds the sim's mirror of the
@@ -19,6 +28,9 @@ use std::path::Path;
 
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
+
+mod chip;
+mod spec;
 
 const PRELUDE: &str = "::osc_servo_ch32::prelude";
 const ABI: &str = "::osc_servo_abi";
@@ -38,6 +50,49 @@ pub struct Generated {
     /// The tinyboot compatibility key, one string literal: the app and the
     /// bootloader both take it from `[board] compat`.
     pub compat: String,
+    /// The board and its revision, one string literal (`"osc-dev-v006 2A"`),
+    /// for the image's boot log.
+    pub board: String,
+}
+
+/// What the bootloader's build script writes to OUT_DIR, each one
+/// expression over `tinyboot_ch32::boot::prelude`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BootConfig {
+    /// The `UsartConfig` of the bus.
+    pub usart: String,
+    /// The frame payload in bytes, for `run_with_payload`.
+    pub payload_bytes: String,
+    /// `Addressable::new(chip_uid)` or `Unaddressed`.
+    pub addressing: String,
+    /// The tinyboot compatibility key, as [`Generated::compat`].
+    pub compat: String,
+}
+
+/// The pin constants of a board revision, from [`emit_pins`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pins {
+    /// The Rust constants osc-servo-ch32 includes into `cfg::chip`.
+    pub rust: String,
+    /// The board has a `[led]`. osc-servo-ch32 then sets the `stat_led`
+    /// cfg, and a board without one compiles no lamp code.
+    pub stat_led: bool,
+}
+
+/// The chip a board's images build for, as the build entry point reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chip {
+    /// `[board] name`.
+    pub board: String,
+    /// `[board] revision`.
+    pub revision: String,
+    /// The datasheet part, `CH32V006F8U7`.
+    pub part: String,
+    /// The chip feature of ch32-metapac, osc-servo-ch32 and tinyboot-ch32,
+    /// `ch32v006x8x6`.
+    pub family: &'static str,
+    /// The target spec the images build with, `riscv32ec_zmmul-unknown-none-elf`.
+    pub target: &'static str,
 }
 
 /// A board config the generator refuses, as `<file>:<line>:<col>: <key>: <rule>`.
@@ -81,11 +136,15 @@ pub fn generate(text: &str, file: &str) -> Result<Generated, Error> {
     };
     let root = doc.parse()?;
     let root = root.get_ref();
+    let spec = spec::read(&doc, root)?;
 
     let mut compat = None;
     let mut fields = Vec::new();
     for (k, v) in in_file_order(root) {
         let name = k.get_ref().as_ref();
+        if spec::TABLES.contains(&name) {
+            continue;
+        }
         if name != "board" {
             fields.push(Field::new(k, v, name.to_owned(), name.to_owned()));
             continue;
@@ -96,6 +155,9 @@ pub fn generate(text: &str, file: &str) -> Result<Generated, Error> {
         for (bk, bv) in in_file_order(board) {
             let bname = bk.get_ref().as_ref();
             let key = format!("board.{bname}");
+            if spec::BOARD_KEYS.contains(&bname) {
+                continue;
+            }
             if bname == "compat" {
                 let DeValue::String(s) = bv.get_ref() else {
                     return Err(doc.err(
@@ -121,7 +183,178 @@ pub fn generate(text: &str, file: &str) -> Result<Generated, Error> {
     let mut config = format!("{PRELUDE}::BoardConfig {{\n");
     doc.emit_struct(&mut config, "", &fields, 0)?;
     config.push_str("}\n");
-    Ok(Generated { config, compat })
+    let board = format!(
+        "{:?}",
+        format!("{} {}", spec.name.value, spec.revision.value)
+    );
+    Ok(Generated {
+        config,
+        compat,
+        board,
+    })
+}
+
+/// Reads `path` and writes the pin constants osc-servo-ch32's `cfg::chip`
+/// includes: the bus, break-wake and motor remaps, the motor channels and the
+/// optional lamp, over `crate::hal` and osc-servo-drivers' `Level`.
+pub fn emit_pins(path: &Path) -> Result<Pins, Error> {
+    let (file, text) = read(path)?;
+    pins(&text, &file)
+}
+
+/// [`emit_pins`] over text already read. The file passes every check of
+/// [`generate`] first, so the pins never come from a file the app refuses.
+pub fn pins(text: &str, file: &str) -> Result<Pins, Error> {
+    generate(text, file)?;
+    let doc = Doc {
+        text,
+        file,
+        types: |_| PRELUDE,
+        consts: PRELUDE,
+    };
+    let root = doc.parse()?;
+    let s = spec::read(&doc, root.get_ref())?;
+    let hal = "crate::hal";
+    let level = "::osc_servo_drivers::Level";
+    let mut out = String::new();
+    let usart = capitalized(chip::BUS_USART);
+    let _ = writeln!(
+        out,
+        "pub const BUS_USART_MAPPING: {hal}::UsartMapping = \
+         {hal}::UsartMapping::{usart}Remap{}; {} (TX {})",
+        s.bus_remap.value,
+        s.bus_remap.tag(&doc),
+        s.bus_tx
+    );
+    let _ = writeln!(
+        out,
+        "pub const BREAK_TIM2_MAPPING: {hal}::Tim2Mapping = \
+         {hal}::Tim2Mapping::Remap{}; {} (CH1 {})",
+        s.break_tim2_remap.value,
+        s.break_tim2_remap.tag(&doc),
+        s.bus_tx
+    );
+    let _ = writeln!(
+        out,
+        "pub const MOTOR_TIM1_MAPPING: {hal}::Tim1Mapping = \
+         {hal}::Tim1Mapping::Remap{}; {}",
+        s.tim1_remap.value,
+        s.tim1_remap.tag(&doc)
+    );
+    for (name, ch, pin) in [
+        ("MOTOR_IN1_CH", &s.in1, s.in_pins.0),
+        ("MOTOR_IN2_CH", &s.in2, s.in_pins.1),
+    ] {
+        let _ = writeln!(
+            out,
+            "pub const {name}: {hal}::timer::Channel = {hal}::timer::Channel::{}; {} ({pin})",
+            ch.value,
+            ch.tag(&doc)
+        );
+    }
+    match &s.led {
+        Some(led) => {
+            let _ = writeln!(
+                out,
+                "pub const STAT_LED: ({hal}::Pin, {level}) = (\n    {hal}::Pin::{}, {}\n    {level}::{}, {}\n);",
+                led.pin.value,
+                led.pin.tag(&doc),
+                led.active.value,
+                led.active.tag(&doc)
+            );
+        }
+        None => out
+            .push_str("// No [led]: no STAT_LED, and the build leaves the `stat_led` cfg unset.\n"),
+    }
+    Ok(Pins {
+        rust: out,
+        stat_led: s.led.is_some(),
+    })
+}
+
+/// Reads `path` and writes the bootloader's bus setup and compatibility key.
+pub fn emit_boot_config(path: &Path) -> Result<BootConfig, Error> {
+    let (file, text) = read(path)?;
+    boot_config(&text, &file)
+}
+
+/// [`emit_boot_config`] over text already read. The file passes every check
+/// of [`generate`] first, so the bootloader and the app read one board.
+pub fn boot_config(text: &str, file: &str) -> Result<BootConfig, Error> {
+    let g = generate(text, file)?;
+    let doc = Doc {
+        text,
+        file,
+        types: |_| PRELUDE,
+        consts: PRELUDE,
+    };
+    let root = doc.parse()?;
+    let s = spec::read(&doc, root.get_ref())?;
+    let usart = format!(
+        "UsartConfig {{\n    \
+         baud: BaudRate::{}, {}\n    \
+         pclk: {}, {}\n    \
+         mapping: UsartMapping::{}Remap{}, {}\n    \
+         wire: HalfDuplex {{ drive: {} }}, {}\n    \
+         tx_en: NoTxEn, {}\n\
+         }}\n",
+        s.boot_baud.value,
+        s.boot_baud.tag(&doc),
+        s.hclk_hz.value,
+        s.hclk_hz.tag(&doc),
+        capitalized(chip::BUS_USART),
+        s.bus_remap.value,
+        s.bus_remap.tag(&doc),
+        s.drive.value,
+        s.drive.tag(&doc),
+        s.tx_en.tag(&doc),
+    );
+    let payload_bytes = format!("{} {}\n", s.payload_bytes.value, s.payload_bytes.tag(&doc));
+    let addressing = match s.addressing.value.as_str() {
+        "ChipUid" => "Addressable::new(chip_uid)",
+        _ => "Unaddressed",
+    };
+    let addressing = format!("{addressing} {}\n", s.addressing.tag(&doc));
+    Ok(BootConfig {
+        usart,
+        payload_bytes,
+        addressing,
+        compat: g.compat,
+    })
+}
+
+/// Reads `path` and returns the chip its images build for.
+pub fn read_chip(path: &Path) -> Result<Chip, Error> {
+    let (file, text) = read(path)?;
+    chip(&text, &file)
+}
+
+/// [`read_chip`] over text already read. The file passes every check of
+/// [`generate`] first.
+pub fn chip(text: &str, file: &str) -> Result<Chip, Error> {
+    generate(text, file)?;
+    let doc = Doc {
+        text,
+        file,
+        types: |_| PRELUDE,
+        consts: PRELUDE,
+    };
+    let root = doc.parse()?;
+    let s = spec::read(&doc, root.get_ref())?;
+    Ok(Chip {
+        board: s.name.value,
+        revision: s.revision.value,
+        part: s.part.value.name.to_owned(),
+        family: s.part.value.family,
+        target: s.part.value.target,
+    })
+}
+
+/// `USART1` -> `Usart1`, as the HALs name their mapping variants.
+fn capitalized(peripheral: &str) -> String {
+    let mut s = peripheral.to_ascii_lowercase();
+    s[..1].make_ascii_uppercase();
+    s
 }
 
 /// Reads `path` and writes the sim's mirror of the board: items named
@@ -461,8 +694,8 @@ fn shape(path: &str) -> Option<Shape> {
     Some(match path {
         "wiring" => Struct("BoardWiring"),
         "wiring.drv_en" => Struct("DrvEn"),
-        "wiring.drv_en.pin" => Enum("DigitalPin"),
-        "wiring.drv_en.active" | "wiring.stat_led_active" => Enum("Level"),
+        "wiring.drv_en.pin" => Enum("Pin"),
+        "wiring.drv_en.active" => Enum("Level"),
         "wiring.current_sense" => Struct("CurrentSenseConfig"),
         "wiring.current_sense.opa" => Struct("opa::Config"),
         "wiring.current_sense.opa.pos" => Enum("opa::PositiveInput"),
