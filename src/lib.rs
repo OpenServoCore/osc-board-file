@@ -40,7 +40,7 @@ pub struct Generated {
     pub compat: String,
 }
 
-/// A board file the generator refuses, as `<file>:<line>:<col>: <key>: <rule>`.
+/// A board config the generator refuses, as `<file>:<line>:<col>: <key>: <rule>`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     pub file: String,
@@ -440,7 +440,7 @@ fn read(path: &Path) -> Result<(String, String), Error> {
         file: path.display().to_string(),
         at: None,
         key: None,
-        rule: format!("reading the board file: {e}"),
+        rule: format!("reading the board config: {e}"),
     })?;
     Ok((file_name(path), text))
 }
