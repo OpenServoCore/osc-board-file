@@ -64,7 +64,7 @@ The other emitters cover the rest of the build:
 
 The `[board]`, `[chip]`, `[bus]`, `[boot]`, `[motor]` and `[led]` tables describe the revision and its pins. The crate checks them in full:
 
-- `[board] name` is the board's repository name. `revision` is a digit and a letter A-F (`3A`). The file is named after its revision.
+- `[board] name` is the board's repository name. `revision` is a digit and a letter A-F (`3A`). The file is named after its revision. The two form the board's identity.
 - `[chip] part` is a part the crate knows (`CH32V006F8P6`, `CH32V006F8U7`). `hclk_hz` is the clock that the HAL runs, 48 MHz.
 - `[bus]` names the USART, its remap, the TIM2 remap of the break wake, the pin drive and the transmit-enable pin. CH1 of the TIM2 remap must be the TX pin.
 - `[motor]` names the TIM1 remap and the two channels that drive IN1 and IN2. Each channel is one of CH1 to CH3.
@@ -77,7 +77,7 @@ For the other tables the Rust types are the schema. The crate checks only their 
 
 The file states every field. No field is inherited or falls back to a default. Values are whole numbers, flags or variant names. The units are in the key names (`_ma`, `_mv`, `_ohm`, `_us`, `_ticks`). The crate writes the model and the response deadline itself and refuses a file that sets them.
 
-`[board] compat` is required. It is the compatibility key of the [tinyboot](https://github.com/OpenServoCore/tinyboot) bootloader. The bootloader is built from the same file, so it accepts only images built for that board revision.
+The crate writes the board's identity from `[board] name` and `revision`, and refuses a file that states it. The compatibility key of the [tinyboot](https://github.com/OpenServoCore/tinyboot) bootloader is `"<name>/<revision>"`, such as `"osc-dev-v006/3A"`. The app and the bootloader are built from the same file, so a bootloader accepts only images built for its board revision. The hardware revision in the servo's identity is the revision as one hex byte, `0x3A` for `3A`.
 
 `emit_sim_mirror(path, prefix)` writes the simulator's copy of the board. `sim_mirror` does the same from the text of a board config. The copy is the same board as constants named `<prefix>_SENSE`, `<prefix>_PROTECTION`, `<prefix>_BOARD` and so on, for a simulated servo. The function first runs the image's form checks. It also adds the image's value rules as const asserts, so the simulator cannot seed a board that the image refuses. The value rules are const fns on the config types, such as `BoardConfig::assert_valid`. `run!` evaluates them at build time.
 

@@ -23,7 +23,7 @@ const SG90_1A: &str = concat!(
 fn the_dev_v006_board_config_emits_its_literal() {
     let g = emit_board_config(Path::new(DEV_2A)).expect("the dev board config is well formed");
     assert_eq!(g.config, include_str!("osc-dev-v006.config.txt"));
-    assert_eq!(g.compat, "\"osc-dev-v006\"");
+    assert_eq!(g.compat, "\"osc-dev-v006/2A\"");
     assert_eq!(g.board, "\"osc-dev-v006 2A\"");
 }
 
@@ -40,12 +40,12 @@ fn the_dev_v006_board_config_emits_its_pins() {
 fn the_dev_v006_board_config_emits_its_boot_config() {
     let b = emit_boot_config(Path::new(DEV_2A)).expect("well formed");
     assert_eq!(b.usart, include_str!("osc-dev-v006.boot-usart.txt"));
-    assert_eq!(b.payload_bytes, "240 // 2A.toml:31 boot.payload_bytes\n");
+    assert_eq!(b.payload_bytes, "240 // 2A.toml:29 boot.payload_bytes\n");
     assert_eq!(
         b.addressing,
-        "Addressable::new(chip_uid) // 2A.toml:33 boot.addressing\n"
+        "Addressable::new(chip_uid) // 2A.toml:31 boot.addressing\n"
     );
-    assert_eq!(b.compat, "\"osc-dev-v006\"");
+    assert_eq!(b.compat, "\"osc-dev-v006/2A\"");
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn a_board_with_no_led_has_no_lamp() {
     let p = p.rust;
     assert!(!p.contains("STAT_LED:"), "{p}");
     assert!(
-        p.contains("timer::Channel::CH2; // 1A.toml:36 motor.in1 (PC5)"),
+        p.contains("timer::Channel::CH2; // 1A.toml:34 motor.in1 (PC5)"),
         "{p}"
     );
 }
@@ -96,8 +96,6 @@ fn a_board_with_no_led_has_no_lamp() {
 const MIN: &str = "[board]
 name = \"b\"
 revision = \"1A\"
-compat = \"b\"
-hw_rev = 1
 [chip]
 part = \"CH32V006F8U7\"
 hclk_hz = 48_000_000
@@ -141,28 +139,28 @@ fn a_well_formed_file_emits_one_expression() {
     assert_eq!(
         g.config,
         "::osc_servo_ch32::prelude::BoardConfig {\n    \
-         hw_rev: 1, // 1A.toml:5 board.hw_rev\n    \
-         defaults: ::osc_servo_ch32::prelude::ConfigDefaults { // 1A.toml:23 defaults\n        \
-         id: 16, // 1A.toml:24 defaults.id\n        \
-         baud: ::osc_servo_ch32::prelude::BaudRate::B500000, // 1A.toml:25 defaults.baud\n        \
+         hw_rev: 0x1A, // 1A.toml:3 board.revision\n    \
+         defaults: ::osc_servo_ch32::prelude::ConfigDefaults { // 1A.toml:21 defaults\n        \
+         id: 16, // 1A.toml:22 defaults.id\n        \
+         baud: ::osc_servo_ch32::prelude::BaudRate::B500000, // 1A.toml:23 defaults.baud\n        \
          response_deadline_us: ::osc_servo_ch32::prelude::DEFAULT_RESPONSE_DEADLINE_US,\n    \
          },\n    \
          model: ::osc_servo_ch32::prelude::MODEL_OSC_SERVO,\n}\n"
     );
-    assert_eq!(g.compat, "\"b\"");
+    assert_eq!(g.compat, "\"b/1A\"");
 }
 
 #[test]
 fn a_syntax_error_names_its_line() {
     let e = refused(&format!("{MIN}[protection\n"));
-    assert!(e.starts_with("1A.toml:23:"), "{e}");
+    assert!(e.starts_with("1A.toml:21:"), "{e}");
 }
 
 #[test]
 fn a_float_is_refused_at_its_key() {
     assert_eq!(
         refused(&format!("{MIN}[calibration]\nvdd_mv = 3.3\n")),
-        "1A.toml:24:10: calibration.vdd_mv: integers only: the firmware's units are whole mA, mV, ohm, us, ticks"
+        "1A.toml:22:10: calibration.vdd_mv: integers only: the firmware's units are whole mA, mV, ohm, us, ticks"
     );
 }
 
@@ -170,7 +168,7 @@ fn a_float_is_refused_at_its_key() {
 fn a_string_is_refused_where_no_variant_is_named() {
     assert_eq!(
         refused(&format!("{MIN}[calibration]\nvdd_mv = \"3300\"\n")),
-        "1A.toml:24:10: calibration.vdd_mv: a string where the board config takes a number or a flag: strings only name a variant"
+        "1A.toml:22:10: calibration.vdd_mv: a string where the board config takes a number or a flag: strings only name a variant"
     );
 }
 
@@ -178,13 +176,13 @@ fn a_string_is_refused_where_no_variant_is_named() {
 fn a_variant_must_be_an_identifier() {
     assert_eq!(
         refused(&format!("{MIN}[wiring.drv_en]\npin = \"P C3\"\n")),
-        "1A.toml:24:7: wiring.drv_en.pin: `P C3` is no variant name: write it as the firmware spells it"
+        "1A.toml:22:7: wiring.drv_en.pin: `P C3` is no variant name: write it as the firmware spells it"
     );
     assert_eq!(
         refused(&format!(
             "{MIN}[wiring.sensors]\nvmotor = [\"A5\", \"6\"]\n"
         )),
-        "1A.toml:24:17: wiring.sensors.vmotor: `6` is no variant name: write it as the firmware spells it"
+        "1A.toml:22:17: wiring.sensors.vmotor: `6` is no variant name: write it as the firmware spells it"
     );
 }
 
@@ -192,7 +190,7 @@ fn a_variant_must_be_an_identifier() {
 fn an_array_is_refused_where_one_value_is_taken() {
     assert_eq!(
         refused(&format!("{MIN}[protection]\noc_trip_ma = [1, 2]\n")),
-        "1A.toml:24:14: protection.oc_trip_ma: an array where the board config takes one value"
+        "1A.toml:22:14: protection.oc_trip_ma: an array where the board config takes one value"
     );
 }
 
@@ -200,13 +198,13 @@ fn an_array_is_refused_where_one_value_is_taken() {
 fn the_pair_and_the_table_hold_their_own_kinds() {
     assert_eq!(
         refused(&format!("{MIN}[wiring.sensors]\nvmotor = [5, 6]\n")),
-        "1A.toml:24:11: wiring.sensors.vmotor: the pair names two variants, as strings"
+        "1A.toml:22:11: wiring.sensors.vmotor: the pair names two variants, as strings"
     );
     assert_eq!(
         refused(&format!(
             "{MIN}[calibration.i_settle_gain]\nq15 = [1, \"2\"]\n"
         )),
-        "1A.toml:24:11: calibration.i_settle_gain.q15: the table holds integers only"
+        "1A.toml:22:11: calibration.i_settle_gain.q15: the table holds integers only"
     );
 }
 
@@ -214,11 +212,11 @@ fn the_pair_and_the_table_hold_their_own_kinds() {
 fn a_table_must_name_a_struct() {
     assert_eq!(
         refused(&format!("{MIN}[wiring.motor]\nin1 = 2\n")),
-        "1A.toml:23:1: wiring.motor: the board config holds no table by this name"
+        "1A.toml:21:1: wiring.motor: the board config holds no table by this name"
     );
     assert_eq!(
         refused(&format!("{MIN}[defaults]\nbaud = {{ rate = 1 }}\n")),
-        "1A.toml:24:8: defaults.baud: a table where the board config takes one value"
+        "1A.toml:22:8: defaults.baud: a table where the board config takes one value"
     );
 }
 
@@ -226,24 +224,45 @@ fn a_table_must_name_a_struct() {
 fn a_generator_owned_key_is_refused() {
     assert_eq!(
         refused(&format!("{MIN}[defaults]\nresponse_deadline_us = 100\n")),
-        "1A.toml:24:1: defaults.response_deadline_us: the generator writes this field from `DEFAULT_RESPONSE_DEADLINE_US`: leave it out"
+        "1A.toml:22:1: defaults.response_deadline_us: the generator writes this field from `DEFAULT_RESPONSE_DEADLINE_US`: leave it out"
     );
     assert_eq!(
-        refused(&MIN.replace("hw_rev = 1\n", "hw_rev = 1\nmodel = 7\n")),
-        "1A.toml:6:1: board.model: the generator writes this field from `MODEL_OSC_SERVO`: leave it out"
+        refused(&MIN.replace("revision = \"1A\"\n", "revision = \"1A\"\nmodel = 7\n")),
+        "1A.toml:4:1: board.model: the generator writes this field from `MODEL_OSC_SERVO`: leave it out"
     );
 }
 
 #[test]
-fn the_compatibility_key_is_required() {
-    assert_eq!(
-        refused(&MIN.replace("compat = \"b\"\n", "")),
-        "1A.toml:1:1: board.compat: missing: the app and the bootloader take the tinyboot compatibility key from it"
-    );
-    assert_eq!(
-        refused(&with("compat", "1")),
-        "1A.toml:4:10: board.compat: the tinyboot compatibility key is a string"
-    );
+fn the_identity_is_the_generators() {
+    for (key, value) in [("compat", "\"b\""), ("hw_rev", "1")] {
+        assert_eq!(
+            refused(&MIN.replace(
+                "revision = \"1A\"\n",
+                &format!("revision = \"1A\"\n{key} = {value}\n")
+            )),
+            format!(
+                "1A.toml:4:1: board.{key}: the generator writes this from `[board] name` and `revision`: leave it out"
+            )
+        );
+    }
+}
+
+#[test]
+fn the_identity_is_the_board_and_its_revision() {
+    for (path, compat, hw_rev) in [
+        (DEV_2A, "\"osc-dev-v006/2A\"", "0x2A"),
+        (DEV_3A, "\"osc-dev-v006/3A\"", "0x3A"),
+        (SG90_1A, "\"osc-sg90-v006/1A\"", "0x1A"),
+    ] {
+        let g = emit_board_config(Path::new(path)).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(g.compat, compat);
+        assert_eq!(emit_boot_config(Path::new(path)).unwrap().compat, compat);
+        assert!(
+            g.config.contains(&format!("    hw_rev: {hw_rev}, // ")),
+            "{}",
+            g.config
+        );
+    }
 }
 
 #[test]
@@ -278,11 +297,11 @@ fn every_table_but_the_lamp_is_required() {
     );
     assert_eq!(
         refused(&MIN.replace("in2 = \"CH2\"\n", "")),
-        "1A.toml:19:2: motor.in2: missing: CH4 is the ADC's injected trigger"
+        "1A.toml:17:2: motor.in2: missing: CH4 is the ADC's injected trigger"
     );
     assert_eq!(
         refused(&MIN.replace("drive = ", "speed = 1\ndrive = ")),
-        "1A.toml:13:1: bus.speed: [bus] holds `usart`, `remap`, `break_tim2_remap`, `drive`, `tx_en` only"
+        "1A.toml:11:1: bus.speed: [bus] holds `usart`, `remap`, `break_tim2_remap`, `drive`, `tx_en` only"
     );
 }
 
@@ -290,11 +309,11 @@ fn every_table_but_the_lamp_is_required() {
 fn the_chip_is_a_known_part_at_the_hals_clock() {
     assert_eq!(
         refused(&with("part", "\"CH32V003F4P6\"")),
-        "1A.toml:7:8: chip.part: a part of `CH32V006F8P6`, `CH32V006F8U7`"
+        "1A.toml:5:8: chip.part: a part of `CH32V006F8P6`, `CH32V006F8U7`"
     );
     assert_eq!(
         refused(&with("hclk_hz", "24_000_000")),
-        "1A.toml:8:11: chip.hclk_hz: the HAL runs the HSI PLL at 48000000 Hz only"
+        "1A.toml:6:11: chip.hclk_hz: the HAL runs the HSI PLL at 48000000 Hz only"
     );
 }
 
@@ -302,15 +321,15 @@ fn the_chip_is_a_known_part_at_the_hals_clock() {
 fn the_bus_is_usart1_open_drain_with_no_tx_enable() {
     assert_eq!(
         refused(&with("usart", "\"USART2\"")),
-        "1A.toml:10:9: bus.usart: `USART2`: one of `USART1`"
+        "1A.toml:8:9: bus.usart: `USART2`: one of `USART1`"
     );
     assert_eq!(
         refused(&with("drive", "\"PushPull\"")),
-        "1A.toml:13:9: bus.drive: `PushPull`: one of `OpenDrain`"
+        "1A.toml:11:9: bus.drive: `PushPull`: one of `OpenDrain`"
     );
     assert_eq!(
         refused(&with("remap", "12")),
-        "1A.toml:11:9: bus.remap: USART1 has no remap 12 on this chip (0, 1, 2, 3, 4, 5, 6, 7, 8, 9)"
+        "1A.toml:9:9: bus.remap: USART1 has no remap 12 on this chip (0, 1, 2, 3, 4, 5, 6, 7, 8, 9)"
     );
 }
 
@@ -318,7 +337,7 @@ fn the_bus_is_usart1_open_drain_with_no_tx_enable() {
 fn the_break_wake_reads_the_bus_pin() {
     assert_eq!(
         refused(&with("break_tim2_remap", "0")),
-        "1A.toml:12:20: bus.break_tim2_remap: remap 0 puts TIM2 CH1 on PD4, not on the bus pin PC0: the break wake reads the bus on TI1"
+        "1A.toml:10:20: bus.break_tim2_remap: remap 0 puts TIM2 CH1 on PD4, not on the bus pin PC0: the break wake reads the bus on TI1"
     );
 }
 
@@ -326,11 +345,11 @@ fn the_break_wake_reads_the_bus_pin() {
 fn the_motor_takes_two_channels_under_ch4() {
     assert_eq!(
         refused(&with("in1", "\"CH4\"")),
-        "1A.toml:21:7: motor.in1: `CH4`: one of `CH1`, `CH2`, `CH3`"
+        "1A.toml:19:7: motor.in1: `CH4`: one of `CH1`, `CH2`, `CH3`"
     );
     assert_eq!(
         refused(&with("in1", "\"CH2\"")),
-        "1A.toml:22:7: motor.in2: IN1 and IN2 are two channels"
+        "1A.toml:20:7: motor.in2: IN1 and IN2 are two channels"
     );
 }
 
@@ -340,7 +359,7 @@ fn the_motor_takes_two_channels_under_ch4() {
 fn remap_7_with_the_bus_on_pc0_is_refused_naming_ch1n() {
     assert_eq!(
         refused(&with("tim1_remap", "7")),
-        "1A.toml:20:14: motor.tim1_remap: remap 7 puts TIM1 CH1N on PC0, the bus pin: an unused output still drives its reset level"
+        "1A.toml:18:14: motor.tim1_remap: remap 7 puts TIM1 CH1N on PC0, the bus pin: an unused output still drives its reset level"
     );
 }
 
@@ -351,7 +370,7 @@ fn an_in_pin_under_the_crc_engines_spi1_is_refused() {
         .replace("in2 = \"CH2\"", "in2 = \"CH1\"");
     assert_eq!(
         refused(&text),
-        "1A.toml:21:7: motor.in1: PA1, IN1's pin, carries SPI1 SCK of the CRC engine's remap 101 (RM Table 7-12)"
+        "1A.toml:19:7: motor.in1: PA1, IN1's pin, carries SPI1 SCK of the CRC engine's remap 101 (RM Table 7-12)"
     );
 }
 
@@ -359,17 +378,17 @@ fn an_in_pin_under_the_crc_engines_spi1_is_refused() {
 fn a_pin_has_one_use() {
     assert_eq!(
         refused(&format!("{MIN}[led]\npin = \"PC5\"\nactive = \"Low\"\n")),
-        "1A.toml:24:7: led.pin: PC5 is motor.in2's pin already: a pin has one use"
+        "1A.toml:22:7: led.pin: PC5 is motor.in2's pin already: a pin has one use"
     );
     assert_eq!(
         refused(&format!(
             "{MIN}[wiring.sensors]\npos = \"A1\"\n[wiring.current_sense.opa]\nneg = \"PA1\"\n"
         )),
-        "1A.toml:24:7: wiring.sensors.pos: PA1 is wiring.current_sense.opa.neg's pin already: a pin has one use"
+        "1A.toml:22:7: wiring.sensors.pos: PA1 is wiring.current_sense.opa.neg's pin already: a pin has one use"
     );
     assert_eq!(
         refused(&format!("{MIN}[led]\npin = \"PE1\"\nactive = \"Low\"\n")),
-        "1A.toml:24:7: led.pin: the chip has no pin PE1"
+        "1A.toml:22:7: led.pin: the chip has no pin PE1"
     );
 }
 

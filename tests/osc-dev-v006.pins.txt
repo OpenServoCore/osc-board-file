@@ -1,9 +1,9 @@
-pub const BUS_USART_MAPPING: crate::hal::UsartMapping = crate::hal::UsartMapping::Usart1Remap3; // 2A.toml:17 bus.remap (TX PC0)
-pub const BREAK_TIM2_MAPPING: crate::hal::Tim2Mapping = crate::hal::Tim2Mapping::Remap4; // 2A.toml:21 bus.break_tim2_remap (CH1 PC0)
-pub const MOTOR_TIM1_MAPPING: crate::hal::Tim1Mapping = crate::hal::Tim1Mapping::Remap8; // 2A.toml:43 motor.tim1_remap
-pub const MOTOR_IN1_CH: crate::hal::timer::Channel = crate::hal::timer::Channel::CH3; // 2A.toml:44 motor.in1 (PC6)
-pub const MOTOR_IN2_CH: crate::hal::timer::Channel = crate::hal::timer::Channel::CH2; // 2A.toml:45 motor.in2 (PC5)
+pub const BUS_USART_MAPPING: crate::hal::UsartMapping = crate::hal::UsartMapping::Usart1Remap3; // 2A.toml:15 bus.remap (TX PC0)
+pub const BREAK_TIM2_MAPPING: crate::hal::Tim2Mapping = crate::hal::Tim2Mapping::Remap4; // 2A.toml:19 bus.break_tim2_remap (CH1 PC0)
+pub const MOTOR_TIM1_MAPPING: crate::hal::Tim1Mapping = crate::hal::Tim1Mapping::Remap8; // 2A.toml:41 motor.tim1_remap
+pub const MOTOR_IN1_CH: crate::hal::timer::Channel = crate::hal::timer::Channel::CH3; // 2A.toml:42 motor.in1 (PC6)
+pub const MOTOR_IN2_CH: crate::hal::timer::Channel = crate::hal::timer::Channel::CH2; // 2A.toml:43 motor.in2 (PC5)
 pub const STAT_LED: (crate::hal::Pin, ::osc_servo_drivers::Level) = (
-    crate::hal::Pin::PC7, // 2A.toml:50 led.pin
-    ::osc_servo_drivers::Level::Low, // 2A.toml:51 led.active
+    crate::hal::Pin::PC7, // 2A.toml:48 led.pin
+    ::osc_servo_drivers::Level::Low, // 2A.toml:49 led.active
 );
