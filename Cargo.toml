@@ -1,10 +1,10 @@
 [package]
-name    = "osc-board-file"
+name    = "osc-board-spec"
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-description = "Reads an OpenServoCore servo board's board.toml and writes the BoardConfig literal its firmware image builds from, plus the simulator's mirror of the board."
-repository  = "https://github.com/OpenServoCore/osc-board-file"
+description = "Reads an OpenServoCore servo board's board config (board.toml) and writes the BoardConfig literal its firmware image builds from, plus the simulator's mirror of the board."
+repository  = "https://github.com/OpenServoCore/osc-board-spec"
 readme      = "README.md"
 
 [dependencies]

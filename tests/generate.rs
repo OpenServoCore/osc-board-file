@@ -1,14 +1,14 @@
 use std::path::Path;
 
-use osc_board_file::{emit_board_config, generate};
+use osc_board_spec::{emit_board_config, generate};
 
 const DEV: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/osc-dev-v006/board.toml");
 
 /// The dev board's literal, as rustc reads it in the app build: a change
 /// here is a change to what every osc-dev-v006 image is built from.
 #[test]
-fn the_dev_v006_board_file_emits_its_literal() {
-    let g = emit_board_config(Path::new(DEV)).expect("the dev board file is well formed");
+fn the_dev_v006_board_config_emits_its_literal() {
+    let g = emit_board_config(Path::new(DEV)).expect("the dev board config is well formed");
     assert_eq!(g.config, include_str!("osc-dev-v006.config.txt"));
     assert_eq!(g.compat, "\"osc-dev-v006\"");
 }
@@ -142,22 +142,22 @@ fn a_missing_file_names_its_path() {
         .expect_err("no file")
         .to_string();
     assert!(
-        e.starts_with("/nonexistent/board.toml: reading the board file:"),
+        e.starts_with("/nonexistent/board.toml: reading the board config:"),
         "{e}"
     );
 }
 
 /// The sim's dev-v006 board, as osc-integration includes it.
 #[test]
-fn the_dev_v006_board_file_emits_its_sim_mirror() {
-    let m = osc_board_file::emit_sim_mirror(Path::new(DEV), "DEV_V006")
-        .expect("the dev board file is well formed");
+fn the_dev_v006_board_config_emits_its_sim_mirror() {
+    let m = osc_board_spec::emit_sim_mirror(Path::new(DEV), "DEV_V006")
+        .expect("the dev board config is well formed");
     assert_eq!(m, include_str!("osc-dev-v006.mirror.txt"));
 }
 
 #[test]
 fn the_mirror_names_a_key_it_lacks() {
-    let e = osc_board_file::sim_mirror(MIN, "board.toml", "B")
+    let e = osc_board_spec::sim_mirror(MIN, "board.toml", "B")
         .expect_err("the mirror reads the sense chain")
         .to_string();
     assert_eq!(
@@ -170,7 +170,7 @@ fn the_mirror_names_a_key_it_lacks() {
 fn the_mirror_refuses_what_the_image_refuses() {
     let dev = std::fs::read_to_string(DEV).unwrap();
     let bad = dev.replace("vdd_mv = 3300", "vdd_mv = 3.3");
-    let e = osc_board_file::sim_mirror(&bad, "board.toml", "DEV_V006")
+    let e = osc_board_spec::sim_mirror(&bad, "board.toml", "DEV_V006")
         .expect_err("a float is refused")
         .to_string();
     assert!(e.contains("calibration.vdd_mv: integers only"), "{e}");
@@ -181,7 +181,7 @@ fn the_mirror_takes_the_ntc_site_as_a_variant() {
     let dev = std::fs::read_to_string(DEV).unwrap();
     let bad = dev.replace("site = \"Air\"", "site = 1");
     assert_ne!(bad, dev);
-    let e = osc_board_file::sim_mirror(&bad, "board.toml", "DEV_V006")
+    let e = osc_board_spec::sim_mirror(&bad, "board.toml", "DEV_V006")
         .expect_err("a number is no site")
         .to_string();
     assert!(
