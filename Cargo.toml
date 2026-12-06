@@ -9,3 +9,5 @@ readme      = "README.md"
 
 [dependencies]
 toml = { version = "1.1.2", default-features = false, features = ["std", "parse"] }
+# The per-remap pin rows the board config's remaps are looked up in.
+ch32-metapac = { version = "0.1.2", default-features = false, features = ["metadata", "ch32v006x8x6"] }

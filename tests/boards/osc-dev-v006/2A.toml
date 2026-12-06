@@ -1,10 +1,54 @@
 [board]
-# Also the tinyboot compatibility key: the app and the bootloader both take it from here.
+name = "osc-dev-v006"
+revision = "2A"
+# The tinyboot compatibility key: the app and the bootloader both take it
+# from here. The 2A bootloaders in the field hold this key.
 compat = "osc-dev-v006"
 hw_rev = 2
 
-[wiring]
-stat_led_active = "Low"
+[chip]
+# TSSOP-20; bonds the same ports as the F8U7 (datasheet Table 2-1-1).
+part = "CH32V006F8P6"
+hclk_hz = 48_000_000
+
+# USART1 HDSEL single wire on PC0 (DATA): RX is internal.
+[bus]
+usart = "USART1"
+remap = 3
+# The break wake is TIM2's TI1 on the bus pin. Remap 4 also places CH2 on
+# PC1, CH3 on PC3 and CH4 on PB6; CH2 is an input on TI1, CH3 and CH4 stay
+# disabled, and PC3 (DRV_EN) is a plain GPIO output that takes no AF signal.
+break_tim2_remap = 4
+# The servo only pulls low; the host pull-up holds mark.
+drive = "OpenDrain"
+tx_en = "None"
+
+[boot]
+# Until a host stores another rate in META.
+baud = "B500000"
+# Keeps a frame at 252 B: the WCH-LinkE serial bridge drops bytes from 3M
+# bursts over 256 B.
+payload_bytes = 240
+# Servos sharing the bus update one at a time.
+addressing = "ChipUid"
+
+[motor]
+# Remap 8, not 7: both put CH2 on PC5, CH3 on PC6 and CH4 on PC7 (the
+# schematic's T1Cx_7 pins), but a remap places every function, used or not,
+# and remap 7 also puts CH1N/CH2N/CH3N on PC0/PC1/PC2. A never-enabled
+# output's AF signal is its reset level (0), so CH1N clamped the bus pin
+# whenever HDSEL released it (bench: wire stuck low at idle, rose the
+# instant TIM1EN dropped). Remap 8 parks CH1N-CH3N on PA3/PB0/PB1, none
+# bonded.
+tim1_remap = 8
+in1 = "CH3"   # PC6
+in2 = "CH2"   # PC5
+
+# STAT, on CH4's pin: CH4 is the ADC's injected trigger with its output
+# never enabled, so the pin stays a GPIO.
+[led]
+pin = "PC7"
+active = "Low"
 
 # DRV8212P nSLEEP; the Rh1 pull-down holds it asleep through reset.
 [wiring.drv_en]
