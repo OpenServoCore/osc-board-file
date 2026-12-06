@@ -5,14 +5,14 @@
 
 osc-board-spec reads the board config of an [OpenServoCore](https://github.com/OpenServoCore) servo board revision and writes the Rust source that the board's app and bootloader images are built from.
 
-A firmware image for a servo board needs the facts of that board. These are the chip part, the pins of the bus, the motor timer and the STAT lamp, the pin that enables the motor driver, the current-sense gain, the shunt and the dividers, the protection limits and the bus defaults. Each board revision states these facts in one board config, `<revision>.toml`, with the reason for each value as a comment beside it. The board configs live in [osc-servo-firmware](https://github.com/OpenServoCore/osc-servo-firmware) (`boards/<board>/<revision>.toml`), whose build scripts and [osc-servo-ch32](https://github.com/OpenServoCore/osc-servo-ch32)'s build script call this crate. The same file also seeds the simulated servo in the tests, so the simulation and the image start from one description of the board.
+A firmware image for a servo board needs the facts of that board. These are the chip part, the pins of the bus, the motor timer and the STAT lamp, the pin that enables the motor driver, the current-sense gain, the shunt and the dividers, the protection limits and the bus defaults. Each board revision states these facts in one board config, `<revision>.toml`, with the reason for each value as a comment beside it. The board configs are in [osc-servo-firmware](https://github.com/OpenServoCore/osc-servo-firmware) (`boards/<board>/<revision>.toml`). The build scripts of osc-servo-firmware and the build script of [osc-servo-ch32](https://github.com/OpenServoCore/osc-servo-ch32) call this crate. The same file also seeds the simulated servo in the tests, so the simulation and the image start from one description of the board.
 
 ## Highlights
 
 - Each board revision has one TOML file. The firmware's Rust types are its schema, so no second schema has to be kept in step.
-- The pins are checked against the chip's remap tables from [ch32-metapac](https://crates.io/crates/ch32-metapac), so a remap that puts a second output on the bus or motor pins is refused before the build.
+- The crate checks the pins against the chip's remap tables from [ch32-metapac](https://crates.io/crates/ch32-metapac). Before the image compiles, the crate refuses a remap that puts a second output on the bus or motor pins.
 - Each error names the file, the line, the column and the key.
-- It is only for OpenServoCore firmware on osc-servo-ch32. The generated code names that crate's types.
+- The crate is only for OpenServoCore firmware on osc-servo-ch32. The generated code names that crate's types.
 
 ## Getting started
 
@@ -23,7 +23,7 @@ The crate is not on crates.io. A board image takes it as a build dependency:
 osc-board-spec = { git = "https://github.com/OpenServoCore/osc-board-spec", branch = "main" }
 ```
 
-The image's build script finds the board config in `OSC_BOARD` and writes the literal and the bootloader's compatibility key to `OUT_DIR`:
+The image's build script finds the board config in `OSC_BOARD` and writes two files to `OUT_DIR`. One file holds the board config as a `BoardConfig` literal, which `run!` takes. The other file holds the bootloader's compatibility key. The build script looks like this:
 
 ```rust
 let out_dir = std::env::var("OUT_DIR").unwrap();
@@ -54,9 +54,9 @@ fn main() -> ! {
 
 The other emitters cover the rest of the build:
 
-- `emit_pins` writes the pin constants osc-servo-ch32 includes: the bus USART and break-wake TIM2 remaps, the motor TIM1 remap and its two channels, and the STAT lamp. A board with no `[led]` has no lamp constant, and `Pins::stat_led` tells the build to leave the lamp code out.
+- `emit_pins` writes the pin constants that osc-servo-ch32 includes. These are the bus USART and break-wake TIM2 remaps, the motor TIM1 remap and its two channels, and the STAT lamp. A board with no `[led]` has no lamp constant. `Pins::stat_led` tells the build to leave the lamp code out.
 - `emit_boot_config` writes the bootloader's USART configuration, its payload size and its addressing.
-- `read_chip` reads the board, the revision, the part, the chip feature family and the target, for a build tool to pick the target and the memory maps.
+- `read_chip` reads the board, the revision, the part, the chip feature family and the target. A build tool uses them to pick the target and the memory maps.
 
 [osc-servo-firmware](https://github.com/OpenServoCore/osc-servo-firmware) has the complete board configs and the build scripts of the app and the bootloader.
 
@@ -64,12 +64,12 @@ The other emitters cover the rest of the build:
 
 The `[board]`, `[chip]`, `[bus]`, `[boot]`, `[motor]` and `[led]` tables describe the revision and its pins. The crate checks them in full:
 
-- `[board] name` is the board's repository name and `revision` a digit and a letter A-F (`3A`). The file is named after its revision.
-- `[chip] part` is a part the crate knows (`CH32V006F8P6`, `CH32V006F8U7`), and `hclk_hz` the clock the HAL runs, 48 MHz.
-- `[bus]` names the USART, its remap and the TIM2 remap of the break wake, whose CH1 must be the TX pin, and the pin drive and the transmit-enable pin.
-- `[motor]` names the TIM1 remap and the two channels, CH1 to CH3, that drive IN1 and IN2.
-- `[led]` is optional: `pin` and `active` of the STAT lamp.
-- Each pin has one use. No other output that the firmware's remaps enable (TIM1 CH1 to CH4 and CH1N to CH3N, TIM2 CH3 and CH4, the CRC engine's SPI1 SCK and MOSI) may land on the bus or motor pins. Remap 7 of TIM1, for example, puts CH1N on PC0 and is refused on a board whose bus is on PC0.
+- `[board] name` is the board's repository name. `revision` is a digit and a letter A-F (`3A`). The file is named after its revision.
+- `[chip] part` is a part the crate knows (`CH32V006F8P6`, `CH32V006F8U7`). `hclk_hz` is the clock that the HAL runs, 48 MHz.
+- `[bus]` names the USART, its remap, the TIM2 remap of the break wake, the pin drive and the transmit-enable pin. CH1 of the TIM2 remap must be the TX pin.
+- `[motor]` names the TIM1 remap and the two channels that drive IN1 and IN2. Each channel is one of CH1 to CH3.
+- `[led]` is optional. It holds `pin` and `active` of the STAT lamp.
+- Each pin has one use. No other output that the firmware's remaps enable (TIM1 CH1 to CH4 and CH1N to CH3N, TIM2 CH3 and CH4, the CRC engine's SPI1 SCK and MOSI) may use the bus or motor pins. For example, remap 7 of TIM1 puts CH1N on PC0. The crate refuses that remap on a board whose bus is on PC0.
 
 These are the light checks a schematic cannot do for the firmware. They do not check the schematic itself.
 
@@ -79,7 +79,7 @@ The file states every field. No field is inherited or falls back to a default. V
 
 `[board] compat` is required. It is the compatibility key of the [tinyboot](https://github.com/OpenServoCore/tinyboot) bootloader. The bootloader is built from the same file, so it accepts only images built for that board revision.
 
-`emit_sim_mirror(path, prefix)` (or `sim_mirror` over the text) writes the simulator's copy of the board. The copy is the same board as constants named `<prefix>_SENSE`, `<prefix>_PROTECTION`, `<prefix>_BOARD` and so on, for a simulated servo. The function first runs the image's form checks. It also adds the image's value rules as const asserts, so the simulator cannot seed a board that the image refuses. The value rules are const fns on the config types, such as `BoardConfig::assert_valid`. `run!` evaluates them at build time.
+`emit_sim_mirror(path, prefix)` writes the simulator's copy of the board. `sim_mirror` does the same from the text of a board config. The copy is the same board as constants named `<prefix>_SENSE`, `<prefix>_PROTECTION`, `<prefix>_BOARD` and so on, for a simulated servo. The function first runs the image's form checks. It also adds the image's value rules as const asserts, so the simulator cannot seed a board that the image refuses. The value rules are const fns on the config types, such as `BoardConfig::assert_valid`. `run!` evaluates them at build time.
 
 ## Further reading
 
