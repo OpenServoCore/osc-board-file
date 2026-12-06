@@ -1,84 +1,84 @@
 ::osc_servo_ch32::prelude::BoardConfig {
-    hw_rev: 2, // 2A.toml:7 board.hw_rev
-    wiring: ::osc_servo_ch32::prelude::BoardWiring { // 2A.toml:54 wiring
-        drv_en: ::osc_servo_ch32::prelude::DrvEn { // 2A.toml:54 wiring.drv_en
-            pin: ::osc_servo_ch32::prelude::Pin::PC3, // 2A.toml:55 wiring.drv_en.pin
-            active: ::osc_servo_ch32::prelude::Level::High, // 2A.toml:56 wiring.drv_en.active
+    hw_rev: 0x2A, // 2A.toml:3 board.revision
+    wiring: ::osc_servo_ch32::prelude::BoardWiring { // 2A.toml:52 wiring
+        drv_en: ::osc_servo_ch32::prelude::DrvEn { // 2A.toml:52 wiring.drv_en
+            pin: ::osc_servo_ch32::prelude::Pin::PC3, // 2A.toml:53 wiring.drv_en.pin
+            active: ::osc_servo_ch32::prelude::Level::High, // 2A.toml:54 wiring.drv_en.active
         },
-        current_sense: ::osc_servo_ch32::prelude::CurrentSenseConfig { // 2A.toml:60 wiring.current_sense
-            gain_milli: 14884, // 2A.toml:61 wiring.current_sense.gain_milli
-            opa: ::osc_servo_ch32::prelude::opa::Config { // 2A.toml:63 wiring.current_sense.opa
-                pos: ::osc_servo_ch32::prelude::opa::PositiveInput::PD7, // 2A.toml:64 wiring.current_sense.opa.pos
-                neg: ::osc_servo_ch32::prelude::opa::NegativeInput::PD0, // 2A.toml:65 wiring.current_sense.opa.neg
-                out: ::osc_servo_ch32::prelude::opa::Output::PD4, // 2A.toml:66 wiring.current_sense.opa.out
+        current_sense: ::osc_servo_ch32::prelude::CurrentSenseConfig { // 2A.toml:58 wiring.current_sense
+            gain_milli: 14884, // 2A.toml:59 wiring.current_sense.gain_milli
+            opa: ::osc_servo_ch32::prelude::opa::Config { // 2A.toml:61 wiring.current_sense.opa
+                pos: ::osc_servo_ch32::prelude::opa::PositiveInput::PD7, // 2A.toml:62 wiring.current_sense.opa.pos
+                neg: ::osc_servo_ch32::prelude::opa::NegativeInput::PD0, // 2A.toml:63 wiring.current_sense.opa.neg
+                out: ::osc_servo_ch32::prelude::opa::Output::PD4, // 2A.toml:64 wiring.current_sense.opa.out
             },
         },
-        sensors: ::osc_servo_ch32::prelude::AdcPins { // 2A.toml:69 wiring.sensors
-            pos: ::osc_servo_ch32::prelude::AnalogChannel::A1, // 2A.toml:70 wiring.sensors.pos
-            vmotor: (::osc_servo_ch32::prelude::AnalogChannel::A5, ::osc_servo_ch32::prelude::AnalogChannel::A6), // 2A.toml:71 wiring.sensors.vmotor
-            vbus: ::osc_servo_ch32::prelude::AnalogChannel::A2, // 2A.toml:72 wiring.sensors.vbus
-            ntc: ::osc_servo_ch32::prelude::AnalogChannel::A0, // 2A.toml:73 wiring.sensors.ntc
+        sensors: ::osc_servo_ch32::prelude::AdcPins { // 2A.toml:67 wiring.sensors
+            pos: ::osc_servo_ch32::prelude::AnalogChannel::A1, // 2A.toml:68 wiring.sensors.pos
+            vmotor: (::osc_servo_ch32::prelude::AnalogChannel::A5, ::osc_servo_ch32::prelude::AnalogChannel::A6), // 2A.toml:69 wiring.sensors.vmotor
+            vbus: ::osc_servo_ch32::prelude::AnalogChannel::A2, // 2A.toml:70 wiring.sensors.vbus
+            ntc: ::osc_servo_ch32::prelude::AnalogChannel::A0, // 2A.toml:71 wiring.sensors.ntc
         },
     },
-    calibration: ::osc_servo_ch32::prelude::Calibration { // 2A.toml:75 calibration
-        shunt_r_mohm: 60, // 2A.toml:76 calibration.shunt_r_mohm
-        rail_drop_mv: 250, // 2A.toml:78 calibration.rail_drop_mv
-        rail_floor_mv: 3500, // 2A.toml:87 calibration.rail_floor_mv
-        vdd_mv: 3300, // 2A.toml:88 calibration.vdd_mv
-        i_window_min_ticks: 64, // 2A.toml:102 calibration.i_window_min_ticks
-        v_window_min_ticks: 93, // 2A.toml:103 calibration.v_window_min_ticks
-        bemf_window_min_ticks: 93, // 2A.toml:106 calibration.bemf_window_min_ticks
-        bridge_min_ticks: 27, // 2A.toml:109 calibration.bridge_min_ticks
-        bias_brake_min_ticks: 960, // 2A.toml:114 calibration.bias_brake_min_ticks
-        vmotor_divider: ::osc_servo_ch32::prelude::Divider { // 2A.toml:116 calibration.vmotor_divider
-            top_ohm: 6400, // 2A.toml:116 calibration.vmotor_divider.top_ohm
-            bot_ohm: 1600, // 2A.toml:116 calibration.vmotor_divider.bot_ohm
+    calibration: ::osc_servo_ch32::prelude::Calibration { // 2A.toml:73 calibration
+        shunt_r_mohm: 60, // 2A.toml:74 calibration.shunt_r_mohm
+        rail_drop_mv: 250, // 2A.toml:76 calibration.rail_drop_mv
+        rail_floor_mv: 3500, // 2A.toml:85 calibration.rail_floor_mv
+        vdd_mv: 3300, // 2A.toml:86 calibration.vdd_mv
+        i_window_min_ticks: 64, // 2A.toml:100 calibration.i_window_min_ticks
+        v_window_min_ticks: 93, // 2A.toml:101 calibration.v_window_min_ticks
+        bemf_window_min_ticks: 93, // 2A.toml:104 calibration.bemf_window_min_ticks
+        bridge_min_ticks: 27, // 2A.toml:107 calibration.bridge_min_ticks
+        bias_brake_min_ticks: 960, // 2A.toml:112 calibration.bias_brake_min_ticks
+        vmotor_divider: ::osc_servo_ch32::prelude::Divider { // 2A.toml:114 calibration.vmotor_divider
+            top_ohm: 6400, // 2A.toml:114 calibration.vmotor_divider.top_ohm
+            bot_ohm: 1600, // 2A.toml:114 calibration.vmotor_divider.bot_ohm
         },
-        vbus_divider: ::osc_servo_ch32::prelude::Divider { // 2A.toml:118 calibration.vbus_divider
-            top_ohm: 6400, // 2A.toml:118 calibration.vbus_divider.top_ohm
-            bot_ohm: 1600, // 2A.toml:118 calibration.vbus_divider.bot_ohm
+        vbus_divider: ::osc_servo_ch32::prelude::Divider { // 2A.toml:116 calibration.vbus_divider
+            top_ohm: 6400, // 2A.toml:116 calibration.vbus_divider.top_ohm
+            bot_ohm: 1600, // 2A.toml:116 calibration.vbus_divider.bot_ohm
         },
-        vmotor_bias: ::osc_servo_ch32::prelude::Divider { // 2A.toml:120 calibration.vmotor_bias
-            top_ohm: 430, // 2A.toml:120 calibration.vmotor_bias.top_ohm
-            bot_ohm: 100, // 2A.toml:120 calibration.vmotor_bias.bot_ohm
+        vmotor_bias: ::osc_servo_ch32::prelude::Divider { // 2A.toml:118 calibration.vmotor_bias
+            top_ohm: 430, // 2A.toml:118 calibration.vmotor_bias.top_ohm
+            bot_ohm: 100, // 2A.toml:118 calibration.vmotor_bias.bot_ohm
         },
-        ntc: ::osc_servo_ch32::prelude::Ntc { // 2A.toml:122 calibration.ntc
-            pullup_ohm: 10000, // 2A.toml:122 calibration.ntc.pullup_ohm
-            r25_ohm: 10000, // 2A.toml:122 calibration.ntc.r25_ohm
-            beta: 3950, // 2A.toml:122 calibration.ntc.beta
-            site: ::osc_servo_ch32::prelude::NtcSite::Air, // 2A.toml:122 calibration.ntc.site
+        ntc: ::osc_servo_ch32::prelude::Ntc { // 2A.toml:120 calibration.ntc
+            pullup_ohm: 10000, // 2A.toml:120 calibration.ntc.pullup_ohm
+            r25_ohm: 10000, // 2A.toml:120 calibration.ntc.r25_ohm
+            beta: 3950, // 2A.toml:120 calibration.ntc.beta
+            site: ::osc_servo_ch32::prelude::NtcSite::Air, // 2A.toml:120 calibration.ntc.site
         },
-        i_settle_gain: ::osc_servo_ch32::prelude::SettleGain { // 2A.toml:132 calibration.i_settle_gain
-            start_ticks: 40, // 2A.toml:133 calibration.i_settle_gain.start_ticks
-            q15: &[37138, 35303, 34342, 33918, 33643, 33470, 33374, 33259, 33213, 33156, 33103, 33052, 33020, 32982, 32938, 32900, 32868, 32841, 32824, 32806, 32785], // 2A.toml:134 calibration.i_settle_gain.q15
+        i_settle_gain: ::osc_servo_ch32::prelude::SettleGain { // 2A.toml:130 calibration.i_settle_gain
+            start_ticks: 40, // 2A.toml:131 calibration.i_settle_gain.start_ticks
+            q15: &[37138, 35303, 34342, 33918, 33643, 33470, 33374, 33259, 33213, 33156, 33103, 33052, 33020, 32982, 32938, 32900, 32868, 32841, 32824, 32806, 32785], // 2A.toml:132 calibration.i_settle_gain.q15
         },
     },
-    characterization: ::osc_servo_ch32::prelude::Characterization { // 2A.toml:142 characterization
-        window_scale_q15: 32975, // 2A.toml:145 characterization.window_scale_q15
-        terminal_offset_q4: 38, // 2A.toml:148 characterization.terminal_offset_q4
-        brake_loop_mohm: 301, // 2A.toml:150 characterization.brake_loop_mohm
-        crest_sample_ticks: 31, // 2A.toml:152 characterization.crest_sample_ticks
-        shunt_on_lag_q4: 704, // 2A.toml:157 characterization.shunt_on_lag_q4
-        tap_on_lag_q4: 632, // 2A.toml:158 characterization.tap_on_lag_q4
-        off_lag_q4: 224, // 2A.toml:159 characterization.off_lag_q4
-        shunt_settle_q4: 1152, // 2A.toml:160 characterization.shunt_settle_q4
+    characterization: ::osc_servo_ch32::prelude::Characterization { // 2A.toml:140 characterization
+        window_scale_q15: 32975, // 2A.toml:143 characterization.window_scale_q15
+        terminal_offset_q4: 38, // 2A.toml:146 characterization.terminal_offset_q4
+        brake_loop_mohm: 301, // 2A.toml:148 characterization.brake_loop_mohm
+        crest_sample_ticks: 31, // 2A.toml:150 characterization.crest_sample_ticks
+        shunt_on_lag_q4: 704, // 2A.toml:155 characterization.shunt_on_lag_q4
+        tap_on_lag_q4: 632, // 2A.toml:156 characterization.tap_on_lag_q4
+        off_lag_q4: 224, // 2A.toml:157 characterization.off_lag_q4
+        shunt_settle_q4: 1152, // 2A.toml:158 characterization.shunt_settle_q4
     },
-    defaults: ::osc_servo_ch32::prelude::ConfigDefaults { // 2A.toml:162 defaults
-        pos_min_phys_counts: 0, // 2A.toml:163 defaults.pos_min_phys_counts
-        pos_max_phys_counts: 4095, // 2A.toml:164 defaults.pos_max_phys_counts
-        id: 1, // 2A.toml:165 defaults.id
-        baud: ::osc_servo_ch32::prelude::BaudRate::B1000000, // 2A.toml:166 defaults.baud
+    defaults: ::osc_servo_ch32::prelude::ConfigDefaults { // 2A.toml:160 defaults
+        pos_min_phys_counts: 0, // 2A.toml:161 defaults.pos_min_phys_counts
+        pos_max_phys_counts: 4095, // 2A.toml:162 defaults.pos_max_phys_counts
+        id: 1, // 2A.toml:163 defaults.id
+        baud: ::osc_servo_ch32::prelude::BaudRate::B1000000, // 2A.toml:164 defaults.baud
         response_deadline_us: ::osc_servo_ch32::prelude::DEFAULT_RESPONSE_DEADLINE_US,
     },
-    protection: ::osc_servo_ch32::prelude::ProtectionDefaults { // 2A.toml:169 protection
-        yield_current_ma: 250, // 2A.toml:175 protection.yield_current_ma
-        stall_release_ma: 90, // 2A.toml:177 protection.stall_release_ma
-        oc_trip_ma: 2200, // 2A.toml:182 protection.oc_trip_ma
-        oc_trip_us: 400, // 2A.toml:184 protection.oc_trip_us
-        thermal_tau_s: 4, // 2A.toml:187 protection.thermal_tau_s
-        cutoff_cc: 9000, // 2A.toml:189 protection.cutoff_cc
-        rail_source_mohm: 800, // 2A.toml:193 protection.rail_source_mohm
-        drive_polarity: true, // 2A.toml:194 protection.drive_polarity
+    protection: ::osc_servo_ch32::prelude::ProtectionDefaults { // 2A.toml:167 protection
+        yield_current_ma: 250, // 2A.toml:173 protection.yield_current_ma
+        stall_release_ma: 90, // 2A.toml:175 protection.stall_release_ma
+        oc_trip_ma: 2200, // 2A.toml:180 protection.oc_trip_ma
+        oc_trip_us: 400, // 2A.toml:182 protection.oc_trip_us
+        thermal_tau_s: 4, // 2A.toml:185 protection.thermal_tau_s
+        cutoff_cc: 9000, // 2A.toml:187 protection.cutoff_cc
+        rail_source_mohm: 800, // 2A.toml:191 protection.rail_source_mohm
+        drive_polarity: true, // 2A.toml:192 protection.drive_polarity
     },
     model: ::osc_servo_ch32::prelude::MODEL_OSC_SERVO,
 }

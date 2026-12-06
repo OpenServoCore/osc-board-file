@@ -47,8 +47,9 @@ const UNITS: &str = "::osc_servo_abi::units";
 pub struct Generated {
     /// The `BoardConfig` literal, one expression.
     pub config: String,
-    /// The tinyboot compatibility key, one string literal: the app and the
-    /// bootloader both take it from `[board] compat`.
+    /// The tinyboot compatibility key, one string literal,
+    /// `"<name>/<revision>"`: the app and the bootloader both take it, so a
+    /// bootloader accepts only images built for its board revision.
     pub compat: String,
     /// The board and its revision, one string literal (`"osc-dev-v006 2A"`),
     /// for the image's boot log.
@@ -138,7 +139,6 @@ pub fn generate(text: &str, file: &str) -> Result<Generated, Error> {
     let root = root.get_ref();
     let spec = spec::read(&doc, root)?;
 
-    let mut compat = None;
     let mut fields = Vec::new();
     for (k, v) in in_file_order(root) {
         let name = k.get_ref().as_ref();
@@ -158,29 +158,28 @@ pub fn generate(text: &str, file: &str) -> Result<Generated, Error> {
             if spec::BOARD_KEYS.contains(&bname) {
                 continue;
             }
-            if bname == "compat" {
-                let DeValue::String(s) = bv.get_ref() else {
-                    return Err(doc.err(
-                        bv.span().start,
-                        &key,
-                        "the tinyboot compatibility key is a string",
-                    ));
-                };
-                compat = Some(format!("{:?}", s.as_ref()));
-            } else {
-                fields.push(Field::new(bk, bv, key, bname.to_owned()));
+            if bname == "compat" || bname == "hw_rev" {
+                return Err(doc.err(
+                    bk.span().start,
+                    &key,
+                    "the generator writes this from `[board] name` and `revision`: leave it out",
+                ));
             }
+            fields.push(Field::new(bk, bv, key, bname.to_owned()));
         }
     }
-    let compat = compat.ok_or_else(|| Error {
-        file: file.to_owned(),
-        at: Some((1, 1)),
-        key: Some("board.compat".to_owned()),
-        rule: "missing: the app and the bootloader take the tinyboot compatibility key from it"
-            .to_owned(),
-    })?;
+    let compat = format!(
+        "{:?}",
+        format!("{}/{}", spec.name.value, spec.revision.value)
+    );
 
     let mut config = format!("{PRELUDE}::BoardConfig {{\n");
+    let _ = writeln!(
+        config,
+        "    hw_rev: {:#04X}, {}",
+        hw_rev(&spec.revision.value),
+        spec.revision.tag(&doc)
+    );
     doc.emit_struct(&mut config, "", &fields, 0)?;
     config.push_str("}\n");
     let board = format!(
@@ -351,6 +350,12 @@ pub fn chip(text: &str, file: &str) -> Result<Chip, Error> {
 }
 
 /// `USART1` -> `Usart1`, as the HALs name their mapping variants.
+/// The revision as one byte that reads as it in hex, `3A` -> `0x3A`;
+/// `spec::read` has checked the form.
+fn hw_rev(revision: &str) -> u8 {
+    u8::from_str_radix(revision, 16).expect("a digit and a letter A-F")
+}
+
 fn capitalized(peripheral: &str) -> String {
     let mut s = peripheral.to_ascii_lowercase();
     s[..1].make_ascii_uppercase();
